@@ -2,13 +2,42 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+    <queries><package android:name="com.kakao.talk" /></queries>
 
     <application
+        android:name=".UpPhysicalApplication"
         android:allowBackup="false"
         android:label="업 피지컬"
         android:supportsRtl="true"
         android:theme="@style/Theme.UpPhysical"
         android:networkSecurityConfig="@xml/network_security_config">
+        <activity android:name="com.kakao.sdk.auth.AuthCodeHandlerActivity" android:exported="true" android:enabled="@bool/kakao_login_enabled">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${kakaoRedirectScheme}" android:host="oauth" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share-clips"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_clip_paths" />
+        </provider>
+        <service
+            android:name=".pose.MotionAnalysisService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|mediaProcessing" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

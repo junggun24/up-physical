@@ -1,6 +1,6 @@
 plugins {
-    kotlin("jvm") version "2.2.20"
-    kotlin("plugin.serialization") version "2.2.20"
+    kotlin("jvm")
+    kotlin("plugin.serialization")
     application
 }
 
@@ -9,9 +9,11 @@ repositories {
 }
 
 kotlin {
-    // Android 모듈과 맞출 안정 타깃. 로컬에 없으면 foojay 리졸버가 자동 프로비저닝.
-    jvmToolchain(17)
+    // JBR 21 toolchain, portable JVM 17 bytecode shared with Android.
+    jvmToolchain(21)
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

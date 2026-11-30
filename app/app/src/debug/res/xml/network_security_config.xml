@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dynamic LAN addresses cannot be represented as CIDR in network-security-config.
+     CaptureRepository separately restricts HTTP to numeric private/loopback hosts and
+     never sends a bearer token over HTTP; this override is absent from release. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <!-- Local device QA only. This source-set resource and public CA are absent
+         from release builds. Hostname and certificate-chain verification remain
+         enabled; the private CA is not trusted for any other domain. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">localhost</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/device_qa_ca" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

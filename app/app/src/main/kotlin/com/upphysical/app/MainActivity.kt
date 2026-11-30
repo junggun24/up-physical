@@ -1,6 +1,10 @@
 package com.upphysical.app
 
+import android.content.Intent
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.viewModels
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -15,28 +19,58 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.upphysical.app.capture.CaptureScreen
+import com.upphysical.app.capture.CaptureViewModel
+import com.upphysical.app.capture.captureColors
+import com.upphysical.app.pose.AnalysisResultRoute
 
 class MainActivity : ComponentActivity() {
+    private val captures: CaptureViewModel by viewModels()
+
+    private fun handleResult(intent: Intent?) {
+        AnalysisResultRoute.consume(this, intent)?.let(captures::openNotificationResult)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleResult(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleResult(intent)
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    AnalysisScreen()
-                }
-            }
+            val darkMode = captures.darkMode
+            SideEffect { applyWindowTheme(darkMode) }
+            CaptureScreen(captures)
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applyWindowTheme(darkMode: Boolean) {
+        val backgroundColor = captureColors(darkMode).background.toArgb()
+        window.setBackgroundDrawable(ColorDrawable(backgroundColor))
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = backgroundColor
+            window.navigationBarColor = backgroundColor
+        }
+        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+        insetsController.isAppearanceLightStatusBars = !darkMode
+        insetsController.isAppearanceLightNavigationBars = !darkMode
     }
 }
 

@@ -1,18 +1,4 @@
-// 인제스션 & 결과 조회 API 서버 (Contract-first, api/openapi.yaml).
-//
-// 역할: 골격 스트림 업로드를 받아 (1) 계약 스키마·불변식 검증(경계 방어),
-// (2) 오브젝트 스토리지 저장, (3) 세션/subjects/잡 기록(Postgres), (4) 즉시 job_id 반환(202).
-// 처리는 워커(cmd/worker)가 비동기로 수행한다.
-//
-// 엔드포인트:
-//   GET  /healthz
-//   GET  /v1/references?sport=
-//   POST /v1/sessions                     (Idempotency-Key 헤더 필수)
-//   GET  /v1/sessions/{session_id}
-//   GET  /v1/jobs/{job_id}
-//   GET  /v1/jobs/{job_id}/results
-//
-// Python 참조구현: ../../../services/ingestion.py
+// Account and product JSON APIs. Original and edited video bytes stay on-device.
 package main
 
 import (
@@ -22,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -38,11 +25,10 @@ import (
 const maxBodyBytes = 16 << 20 // 16MB (골격 스트림은 보통 수십 KB~수 MB)
 
 type server struct {
-	st           *store.Store
-	obj          *objstore.Store
-	hub          *hub
-	jwtSecret    string
-	allowDevAuth bool
+	st        *store.Store
+	obj       *objstore.Store
+	hub       *hub
+	jwtSecret string
 }
 
 const tokenTTL = 720 * time.Hour // 30일
@@ -56,26 +42,9 @@ func main() {
 	}
 	defer st.Close()
 
-	s3host, s3ssl := parseEndpoint(mustEnv("S3_ENDPOINT"))
-	obj, err := objstore.New(objstore.Config{
-		Endpoint:  s3host,
-		AccessKey: mustEnv("S3_ACCESS_KEY"),
-		SecretKey: mustEnv("S3_SECRET_KEY"),
-		UseSSL:    s3ssl,
-	})
-	if err != nil {
-		log.Fatalf("objstore 초기화 실패: %v", err)
-	}
-
-	h := newHub()
-	go h.listen(ctx, st.Pool)
-
 	s := &server{
-		st:           st,
-		obj:          obj,
-		hub:          h,
-		jwtSecret:    mustEnv("JWT_SECRET"),
-		allowDevAuth: os.Getenv("ALLOW_DEV_AUTH") == "true",
+		st:        st,
+		jwtSecret: mustEnv("JWT_SECRET"),
 	}
 
 	mux := http.NewServeMux()
@@ -85,19 +54,21 @@ func main() {
 	})
 	mux.HandleFunc("POST /v1/auth/signup", s.handleSignup)
 	mux.HandleFunc("POST /v1/auth/login", s.handleLogin)
-	mux.HandleFunc("GET /v1/references", s.handleListReferences)
-	mux.HandleFunc("GET /v1/sessions", s.handleListSessions)
-	mux.HandleFunc("POST /v1/sessions", s.handleCreateSession)
-	mux.HandleFunc("GET /v1/sessions/{session_id}", s.handleGetSession)
-	mux.HandleFunc("GET /v1/jobs/{job_id}", s.handleGetJob)
-	mux.HandleFunc("GET /v1/jobs/{job_id}/events", s.handleJobEvents)
-	mux.HandleFunc("GET /v1/jobs/{job_id}/results", s.handleGetResults)
+	kakaoAppID, _ := auth.ParseKakaoAppID(os.Getenv("KAKAO_APP_ID"))
+	st.OfficialKakaoAppID = kakaoAppID
+	(&kakaoAPI{repo: st, verifier: auth.NewKakaoVerifier(kakaoAppID, nil), appID: kakaoAppID, jwtSecret: s.jwtSecret}).routes(mux)
+	(&motionAPI{repo: st, authenticate: s.resolveUserID}).routes(mux)
+	(&communityAPI{repo: st, authenticate: s.resolveUserID}).routes(mux)
+	(&matchplayAPI{repo: st, authenticate: s.resolveUserID}).routes(mux)
+	(&personalRecordsAPI{repo: st, authenticate: s.resolveUserID}).routes(mux)
+	(&nicknameRecordsAPI{repo: st, authenticate: s.resolveUserID}).routes(mux)
 
-	addr := ":" + envOr("PORT", "8080")
+	addr := net.JoinHostPort(envOr("LISTEN_HOST", "127.0.0.1"), envOr("PORT", "8080"))
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       10 * time.Minute, // bounded JSON transfer
 	}
 	log.Printf("upphysical ingestion api listening on %s", addr)
 	log.Fatal(srv.ListenAndServe())
@@ -292,6 +263,7 @@ type authReq struct {
 }
 
 func (s *server) handleSignup(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	var req authReq
 	if !decodeAuth(w, r, &req) {
 		return
@@ -314,6 +286,7 @@ func (s *server) handleSignup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	var req authReq
 	if !decodeAuth(w, r, &req) {
 		return
@@ -344,6 +317,7 @@ func decodeAuth(w http.ResponseWriter, r *http.Request, req *authReq) bool {
 }
 
 func issueToken(w http.ResponseWriter, secret, userID, email string) {
+	w.Header().Set("Cache-Control", "no-store")
 	tok, err := auth.Sign(userID, email, secret, tokenTTL)
 	if err != nil {
 		writeProblem(w, http.StatusInternalServerError, "internal", err.Error())
@@ -353,7 +327,7 @@ func issueToken(w http.ResponseWriter, secret, userID, email string) {
 }
 
 // resolveUserID — 요청에서 인증 주체(users.id)를 해석.
-// (a) Bearer JWT 검증 → sub(=users.id),  (b) 개발 모드면 X-User-Id → 로컬 dev 유저로 매핑.
+// Bearer JWT 검증 → sub(=users.id).
 func (s *server) resolveUserID(ctx context.Context, r *http.Request) (string, bool) {
 	authz := r.Header.Get("Authorization")
 	if strings.HasPrefix(authz, "Bearer ") {
@@ -363,15 +337,7 @@ func (s *server) resolveUserID(ctx context.Context, r *http.Request) (string, bo
 		}
 		return claims.Sub, true
 	}
-	if s.allowDevAuth {
-		if v := r.Header.Get("X-User-Id"); v != "" {
-			id, err := s.st.EnsureUser(ctx, "dev:"+v, nil)
-			if err != nil {
-				return "", false
-			}
-			return id, true
-		}
-	}
+
 	return "", false
 }
 

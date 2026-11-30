@@ -32,8 +32,14 @@ app/local.properties
 # 파이프라인 (pipeline/README.md 의 설치 절차로 재현)
 .venv-pipeline/
 pipeline/models/*.task
+pipeline/**/__pycache__/
+
+# On-device regression captures. The public test suite reports these cases as skipped.
+/app/app/src/test/resources/motion/dongjak-20261119.json.gz
+/app/core-motion/src/test/resources/motion/return-bilateral-swap.json.gz
 
 # 저작물 — 원본 영상은 리포에 넣지 않는다 (권리 근거는 DB 메타데이터로 관리)
 *.mp4
+!app/app/src/main/assets/samples/full-body-motion.mp4
 *.mov
 *.avi

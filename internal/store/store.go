@@ -23,7 +23,11 @@ const (
 	BucketReferences = "references"
 )
 
-type Store struct{ Pool *pgxpool.Pool }
+type Store struct {
+	Pool *pgxpool.Pool
+	// OfficialKakaoAppID gates new ranked matches; zero fails closed.
+	OfficialKakaoAppID int64
+}
 
 func New(ctx context.Context, dsn string) (*Store, error) {
 	pool, err := pgxpool.New(ctx, dsn)

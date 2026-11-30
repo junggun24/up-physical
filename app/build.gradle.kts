@@ -1,0 +1,8 @@
+// Resolve plugin implementations once so JVM/Android modules share the Kotlin classloader.
+plugins {
+    id("com.android.application") version "8.13.0" apply false
+    kotlin("android") version "2.2.20" apply false
+    kotlin("jvm") version "2.2.20" apply false
+    kotlin("plugin.compose") version "2.2.20" apply false
+    kotlin("plugin.serialization") version "2.2.20" apply false
+}

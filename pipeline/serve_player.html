@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>서브 3D 재생</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e3f1e9;background:#101b16;font:16px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
+main{margin:auto;max-width:980px;padding:20px}header,footer,.controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{justify-content:space-between}h1{margin:0;font-size:clamp(24px,4vw,38px);letter-spacing:-.06em}p{margin:8px 0;color:#bfcdc4}
+#stage{display:block;width:100%;height:min(61vh,620px);min-height:250px;border-radius:14px;background:#17241e;touch-action:none;margin:12px 0}
+button,select{border:1px solid #41554a;border-radius:9px;padding:8px 13px;font:inherit;color:#eef6f0;background:#24382d;cursor:pointer}
+#play{background:#c0e4c8;color:#18251c;font-weight:650;min-width:86px}input[type=range]{width:100%;accent-color:#abdbb4;margin:10px 0}
+#time{font-variant-numeric:tabular-nums;margin-left:auto}#status{color:#d6e7cf}.hint{font-size:13px}footer{margin:4px 0 0}
+@media(max-width:490px){main{padding:12px}.controls,footer{gap:7px}button,select{font-size:14px;padding:7px 10px}}
+</style>
+<main>
+<header><h1>서브 3D 재생</h1><span id="time">0.00 / 9.35초</span></header>
+<canvas id="stage" aria-label="드래그하면 회전하는 서브 3D 캐릭터"></canvas>
+<div class="controls"><button id="play" disabled>재생</button><select id="speed" aria-label="재생 속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select>
+<button id="swing">라켓 3.50초</button><button id="landing">착지 3.90초</button><button id="reset">시점 초기화</button></div>
+<input type="range" id="seek" aria-label="재생 시각" min="0" max="9.35" value="0" step=".001">
+<footer><span id="status">캐릭터를 여는 중…</span></footer>
+<p class="hint">드래그로 회전하고 스크롤이나 두 손가락으로 확대하세요. 라켓 깊이와 앞뒷면은 단일 영상에서 확인할 수 없습니다.</p>
+</main>
+<script id="asset" type="application/octet-stream">__GLB__</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const element=id=>document.getElementById(id);
+async function boot(){
+ const canvas=element('stage'), renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ renderer.setClearColor(0x17241e);
+ const data=Uint8Array.from(atob(element('asset').textContent.trim()),s=>s.charCodeAt(0));
+ const asset=await new GLTFLoader().parseAsync(data.buffer,'');
+ if(asset.animations.length!==1)throw Error('단일 서브 애니메이션을 찾을 수 없습니다.');
+ const model=asset.scene,clip=asset.animations[0],scene=new THREE.Scene();
+ model.traverse(o=>{if(o.isSkinnedMesh)o.frustumCulled=false;});
+ scene.add(model,new THREE.HemisphereLight(0xfff5e9,0xa8c2cb,1.65));
+ for(const [x,y,z,power] of [[-2,4,3,2.1],[3,1,1,.9],[1,3,-4,2]]){
+   const light=new THREE.DirectionalLight(0xfff5e9,power);light.position.set(x,y,z);scene.add(light);
+ }
+ const cam=new THREE.PerspectiveCamera(39,1,.04,30),controls=new OrbitControls(cam,canvas);
+ cam.position.set(0,.53,4.05);controls.target.set(0,.10,0);controls.minDistance=1;controls.maxDistance=8;
+ controls.enableDamping=true;controls.update();controls.saveState();
+ const mixer=new THREE.AnimationMixer(model),action=mixer.clipAction(clip);action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.play();
+ const meta=model.userData,pts=meta.racketStatusTimeUs,states=meta.racketStatus;
+ if(!pts?.length||pts.length!==states?.length)throw Error('라켓 표시 근거를 불러올 수 없습니다.');
+ let playing=false,t=0,lastTick=performance.now();
+ const update=(value)=>{
+   t=Math.min(clip.duration,Math.max(0,value));action.paused=false;mixer.setTime(t);
+   element('seek').value=t;element('time').textContent=t.toFixed(2)+' / '+clip.duration.toFixed(2)+'초';
+   let i=pts.length-1;while(i>0&&pts[i]>t*1e6+.001)i--;
+   const words={observed:'영상에서 확인',interpolated:'사이 장면 보간',unknown:'방향 미확인 · 숨김'};
+   element('status').textContent='라켓 '+words[states[i]]+(meta.racketUnsignedRollDeg?.[i]!=null?' · 면의 폭 추정':'');
+ };
+ function setPlay(p){playing=p;element('play').textContent=p?'일시정지':'재생';}
+ element('seek').max=clip.duration;element('seek').oninput=e=>{setPlay(false);update(Number(e.target.value));};
+ element('play').onclick=()=>{if(!playing&&t>=clip.duration)update(0);setPlay(!playing);};
+ element('landing').onclick=()=>{setPlay(false);update(3.9);};element('swing').onclick=()=>{setPlay(false);update(3.5);};
+ element('reset').onclick=()=>{controls.reset();controls.update();};
+ element('play').disabled=false;update(0);
+ let w=0,h=0;
+ function tick(now){
+   if(canvas.clientWidth!==w||canvas.clientHeight!==h){
+     w=canvas.clientWidth;h=canvas.clientHeight;renderer.setSize(w,h,false);
+     cam.aspect=w/h;cam.updateProjectionMatrix();
+   }
+   if(playing){update(t+Math.min((now-lastTick)/1000,.2)*Number(element('speed').value));if(t>=clip.duration)setPlay(false);}
+   lastTick=now;controls.update();renderer.render(scene,cam);
+   requestAnimationFrame(tick);
+ }
+ requestAnimationFrame(tick);
+}
+boot().catch(e=>{element('status').textContent='3D 재생을 열 수 없습니다. '+e.message;console.error(e);});
+</script>
+</html>

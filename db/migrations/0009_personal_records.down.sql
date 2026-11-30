@@ -1,0 +1,3 @@
+BEGIN;
+DROP TABLE personal_record_archives,personal_record_overlays,personal_record_hidden,personal_score_events,personal_votes,personal_proposals,personal_record_guests,personal_records,personal_claims,personal_guests,personal_legacy_baselines;
+COMMIT;
