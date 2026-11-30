@@ -1,0 +1,6 @@
+# Add to the existing Python 3.11 motion environment; all available as Mac wheels.
+mediapipe==0.10.21
+av==16.0.1
+opencv-contrib-python==4.11.0.86
+jax==0.4.35
+jaxlib==0.4.35
