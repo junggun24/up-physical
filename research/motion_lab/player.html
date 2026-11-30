@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Motion Lab · 원본과 자체 모델</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101916;color:#eef4ee;font:15px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}main{max-width:1320px;margin:auto;padding:24px}header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:22px}.eyebrow{color:#b9d8b9;font-size:12px;letter-spacing:.15em}h1{font-size:30px;letter-spacing:-.055em;margin:8px 0}.intro{margin:0;color:#b6c8bd;font-size:14px}.badge{padding:8px 12px;background:#293c2e;border-radius:99px;font-size:12px;white-space:nowrap}.views{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{border:1px solid #314539;border-radius:16px;overflow:hidden;background:#17231c}.panel h2{font-size:14px;font-weight:550;margin:0;padding:14px 17px;border-bottom:1px solid #314539;display:flex;justify-content:space-between}.panel h2 span{font-weight:400;color:#a8bbae;font-size:12px}.viewport{position:relative;height:460px;max-height:59vh;min-height:280px;background:#0a100d}.viewport video{width:100%;height:100%;object-fit:contain;display:block}.viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#stage{touch-action:none;background:#1b2920}.caption{padding:12px 16px;margin:0;color:#b8cabb;font-size:12px;line-height:1.5;min-height:59px}.controls{padding:18px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}button,select{font:inherit;color:#eaf5ed;background:#23392b;border:1px solid #47604b;border-radius:8px;padding:9px 14px;cursor:pointer}button:disabled{opacity:.45;cursor:wait}#play{background:#c8e4bf;color:#17251a;border-color:#c8e4bf;font-weight:650;min-width:88px}input[type=range]{width:100%;accent-color:#bee1b6}#time{font-variant-numeric:tabular-nums;margin-left:auto;font-size:14px}.detail{display:flex;gap:12px;justify-content:space-between;color:#bacabc;font-size:12px;margin-top:9px}#status{padding:12px 15px;background:#1e3024;border:1px solid #40553d;border-radius:9px;color:#d2e8c9;font-size:13px}.notes{font-size:12px;color:#9fb4a6;line-height:1.8;margin-top:18px}.notes p{margin:5px 0}summary{cursor:pointer;color:#bfd4bf}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;color:#aebfb2}.error{color:#ffd6bb!important}label{font-size:13px;color:#bacbbb}#loading{position:absolute;left:16px;bottom:16px;color:#ccd9c9;font-size:12px;pointer-events:none}
+@media(max-width:800px){main{padding:16px}header{align-items:flex-start;flex-direction:column;gap:8px}.views{grid-template-columns:1fr}.viewport{height:370px;max-height:52vh}h1{font-size:26px}.detail{flex-direction:column;gap:5px}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head>
+<body><main>
+<header><div><div class="eyebrow">MOTION LAB / LOCAL REVIEW</div><h1>원본과 3D 결과를 같은 시각에</h1><p class="intro" id="method-intro">영상의 2D 관측으로 만든 연구 결과입니다.</p></div><span class="badge" id="method-badge">복원 정확도 미검증</span></header>
+<p id="quality-warning" style="padding:12px 15px;border:1px solid #a67b52;border-radius:9px;background:#352b22;color:#ffe2c0;line-height:1.65"></p>
+<p id="compare-link" hidden><a href="./raw/" style="color:#d7eec8">이전 TCN 원시 출력과 비교 →</a></p>
+<div class="views">
+<section class="panel"><h2>원본 영상 <span>2D 관측 오버레이</span></h2><div class="viewport" id="video-wrap"><video id="video" src="./video.mp4" playsinline muted preload="auto"></video><canvas id="overlay" aria-label="영상에서 검출한 2D 관절"></canvas></div><p class="caption" id="observation-caption">밝은 점과 선은 2D 검출 좌표와 몸 중심 등의 파생점입니다. 신뢰도가 낮거나 화면 밖으로 추정된 관절은 그리지 않습니다.</p></section>
+<section class="panel"><h2><b id="method-title" style="font-weight:550">TCN 원시 출력</b><span>드래그로 회전 · 스크롤로 확대</span></h2><div class="viewport"><canvas id="stage" aria-label="깊이와 입체 표면을 가진 운동선수 3D 캐릭터"></canvas><span id="loading">캐릭터를 여는 중…</span></div><p class="caption">캐릭터의 체형·몸통 축 정렬·의상·손과 발 방향은 표시용 맞춤입니다. 실제 신체 비율, 관절 비틀림, 접지와 전신 이동을 측정하지 않습니다.</p></section>
+</div>
+<div class="controls"><button id="play" disabled>재생</button><select id="speed" aria-label="재생 속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select><button id="reset">시점 초기화</button><label><input id="show-overlay" type="checkbox" checked> 2D 관절</label><label><input id="show-skeleton" type="checkbox"> 3D 결과 골격</label><span id="time">0.000초</span></div>
+<input id="seek" type="range" aria-label="구간 재생 시각" min="0" value="0" step=".001"><div class="detail"><span id="source-time">원본 시각 —</span><span id="sample-time">모델 표본 시각 —</span></div>
+<p id="status" role="status">로컬 파일을 준비하고 있습니다.</p>
+<div class="notes"><p>원본 영상이 재생 시계입니다. 결측 프레임과 긴 표본 공백에서는 캐릭터를 숨깁니다. 데이터는 이 폴더에서만 읽습니다.</p><p>단안 깊이와 미터 척도는 검증되지 않았습니다. 보기 좋은 캐릭터가 실제 3D 정확도를 증명하지 않습니다.</p><details><summary>원본·학습 결과 정보</summary><pre id="provenance"></pre></details></div>
+</main>
+<script id="reconstruction" type="application/json">__RECONSTRUCTION_JSON__</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $ = id => document.getElementById(id);
+const data = JSON.parse($('reconstruction').textContent), frames = data.frames;
+const constrained=data.reconstruction_method==='tcn_2d_bone_constraints';
+const qualityFailed=data.quality_diagnostics?.passed===false||data.quality_diagnostics?.pass===false||data.quality_diagnostics?.status==='failed';
+$('method-intro').textContent=constrained?'TCN 출력에 2D 관측과 근사 신체 제약을 결합한 실험입니다.':'직접 학습한 TCN의 원시 출력입니다. 움직임과 체형이 복원됐는지 검토하는 진단 화면입니다.';
+$('method-title').textContent=constrained?'TCN + 2D・신체 제약':'TCN 원시 출력';
+$('method-badge').textContent=constrained?'제약 결합 실험 · 깊이 미검증':'원시 모델 출력 · 정확도 미검증';
+$('quality-warning').textContent=qualityFailed?'품질 검사 실패: 입력 동작과 체형 일관성에 문제가 있습니다. 캐릭터가 보이거나 재생된다는 사실은 복원 성공을 뜻하지 않습니다.':constrained?'2D 동작과 근사 뼈 길이에 맞춘 제약 결합 결과입니다. 순수 TCN 출력이나 측정된 3D가 아니며, 깊이와 실제 3D 정확도는 검증되지 않았습니다.':'실사용 가능한 복원 품질이 확인되지 않은 TCN 원시 출력입니다. 평균 자세·체형 붕괴·비틀림이 있으면 실패한 복원으로 판단해야 합니다.';
+$('compare-link').hidden=!(constrained&&data.review_links?.raw==='./raw/');
+const video = $('video'), duration = data.duration_us / 1e6, sourceStart = data.range.start_us / 1e6;
+const edges = [[0,1],[1,2],[2,3],[0,4],[4,5],[5,6],[0,7],[7,8],[8,9],[9,10],[8,11],[11,12],[12,13],[8,14],[14,15],[15,16]];
+const times = frames.map(f => f.timestamp_us);
+const intervals = times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
+const typicalStep = intervals.length ? intervals[Math.floor(intervals.length/2)] : 33334;
+const maximumGap = Math.min(100000, Math.max(33334, typicalStep*2));
+let model, rig, controls, renderer, scene, camera, resultSkeleton, ready = false, lastState = 'loading', lastIndex = -1, renderedFrames = 0;
+let seekPending = false, lastVideoTime = null;
+const snapshot = {ready:false, characterVisible:false, skeletonVisible:false, status:'loading', frameIndex:-1, sourceTimeUs:0, sampleTimeUs:null, renderedFrames:0};
+// Read-only diagnostics let the local browser review verify missing frames and timing.
+window.motionPlayer = {snapshot:()=>({...snapshot}), snapshotDirections:()=>snapshot.characterVisible&&lastIndex>=0?rig.snapshotDirections(frames[lastIndex]):null, seek:seconds=>seekTo(Number(seconds)), pause:()=>video.pause()};
+$('seek').max = duration;
+$('provenance').textContent = JSON.stringify({reconstruction_method:data.reconstruction_method||'tcn_only',constraints:data.constraints,quality_diagnostics:data.quality_diagnostics,quality_scope:'observation and anatomy consistency only; independent 3D accuracy unvalidated',source:data.source,checkpoint:data.checkpoint,normalization:data.normalization,observation_model:data.observation_model,observation_mapping:data.observation_mapping,display_fit:{trunk_frame:'trunk-up first; lateral direction projected perpendicular; degenerate lateral estimate hides character',body_lengths:'authored GLB lengths; limb directions from result',joint_twist:'signed elbow bend-plane display fit; not measured articulation'},limitations:data.limitations}, null, 2);
+function sampleAt(us) {
+ let low=0, high=times.length;
+ while(low<high){const m=(low+high)>>>1;if(times[m]<=us)low=m+1;else high=m;}
+ const i=low-1;
+ if(i<0 || us-times[i]>maximumGap) return [-1,null];
+ return [i,frames[i]];
+}
+function showError(error){video.pause();if(model)model.visible=false;lastState='error';snapshot.status='error';snapshot.characterVisible=false;$('status').classList.add('error');$('status').textContent='재생을 열 수 없습니다. '+error.message;console.error(error);}
+function basis(xDirection, upDirection){
+ // Anatomical DISPLAY fit: the trunk sets up; noisy lateral estimates cannot
+ // rotate the authored spine/hip offsets toward vertical. Raw joints stay intact.
+ const y=upDirection.clone();if(y.length()<.004)return null;y.normalize();
+ const x=xDirection.clone().addScaledVector(y,-xDirection.dot(y));if(x.length()<.004)return null;x.normalize();
+ const z=new THREE.Vector3().crossVectors(x,y).normalize();
+ return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+}
+function createRig(character){
+ const names=['Hips','Chest','Neck','Head',...['Left','Right'].flatMap(s=>['Clavicle','UpperArm','Forearm','Hand','Thigh','Shin','Foot'].map(n=>s+n))];
+ const bones=new Map(), rest=new Map();
+ character.traverse(n=>{if(names.includes(n.name)){bones.set(n.name,n);rest.set(n.name,{position:n.position.clone(),quaternion:n.quaternion.clone(),scale:n.scale.clone()});}if(n.isSkinnedMesh)n.frustumCulled=false;});
+ for(const name of names)if(!bones.has(name))throw Error('캐릭터 뼈가 없습니다: '+name);
+ function worldRotation(name,q){const node=bones.get(name),parent=new THREE.Quaternion();node.parent.getWorldQuaternion(parent);node.quaternion.copy(parent.invert().multiply(q));character.updateMatrixWorld(true);}
+ function aim(name,bindDirection,worldDirection){
+   const node=bones.get(name),parent=new THREE.Quaternion();node.parent.getWorldQuaternion(parent);
+   const direction=worldDirection.clone().applyQuaternion(parent.clone().invert());
+   if(direction.length()<.004||bindDirection.length()<.004)return false;
+   node.quaternion.setFromUnitVectors(bindDirection.clone().normalize(),direction.normalize());character.updateMatrixWorld(true);return true;
+ }
+ function apply(frame){
+   // Learned camera +Z points into the scene; graphics +Z faces the initial camera.
+   const p=frame.joints_3d.map(v=>new THREE.Vector3(v[0],v[1],-v[2]));
+   const hips=p[1].clone().add(p[4]).multiplyScalar(.5), shoulders=p[11].clone().add(p[14]).multiplyScalar(.5);
+   const up=shoulders.clone().sub(hips), pelvis=basis(p[4].clone().sub(p[1]),up),chest=basis(p[11].clone().sub(p[14]),up);
+   if(!pelvis||!chest)return false;
+   for(const name of names){const n=bones.get(name),r=rest.get(name);n.position.copy(r.position);n.quaternion.copy(r.quaternion);n.scale.copy(r.scale);}
+   character.updateMatrixWorld(true);worldRotation('Hips',pelvis);worldRotation('Chest',chest);
+   // No learned neck roll or face direction: align the head chain only.
+   if(!aim('Neck',rest.get('Head').position,p[10].clone().sub(p[9])))return false;
+   const neckWorld=new THREE.Quaternion();bones.get('Neck').getWorldQuaternion(neckWorld);worldRotation('Head',neckWorld);
+   const lift=[0,0], bend=[0,0];
+   for(const [side,shoulder,elbow,wrist,hip,knee,ankle,index] of [['Left',11,12,13,4,5,6,0],['Right',14,15,16,1,2,3,1]]){
+      const arm=p[elbow].clone().sub(p[shoulder]),fore=p[wrist].clone().sub(p[elbow]),thigh=p[knee].clone().sub(p[hip]),shin=p[ankle].clone().sub(p[knee]);
+      if([arm,fore,thigh,shin].some(v=>v.length()<.004))return false;
+      const chestUp=new THREE.Vector3(0,1,0).applyQuaternion(chest),elevation=Math.max(0,arm.clone().normalize().dot(chestUp));
+      const collarOffset=rest.get(side+'UpperArm').position.clone(),collarTarget=collarOffset.clone().applyQuaternion(chest).addScaledVector(chestUp,elevation*.38*collarOffset.length());
+      if(!aim(side+'Clavicle',collarOffset,collarTarget))return false;
+      if(!aim(side+'UpperArm',rest.get(side+'Forearm').position,arm))return false;
+      // The elbow plane informs display twist only; near extension it is undetermined.
+      const upper=bones.get(side+'UpperArm'),upperWorld=new THREE.Quaternion();upper.getWorldQuaternion(upperWorld);
+      const axis=arm.clone().normalize(),observedPlane=fore.clone().normalize().addScaledVector(axis,-fore.clone().normalize().dot(axis));
+      const distal=rest.get(side+'Hand').position.clone().applyQuaternion(upperWorld),plane=distal.clone().addScaledVector(axis,-distal.dot(axis));
+      if(plane.length()>.004&&observedPlane.length()>.1){
+        // A sine-only approximation returns zero for a half-turn, leaving the
+        // elbow skin backwards although both endpoint directions still match.
+        const targetPlane=observedPlane.clone().normalize();plane.normalize();
+        const cross=new THREE.Vector3().crossVectors(plane,targetPlane);
+        const signedAngle=Math.atan2(axis.dot(cross),THREE.MathUtils.clamp(plane.dot(targetPlane),-1,1));
+        const twist=signedAngle*THREE.MathUtils.clamp((observedPlane.length()-.1)/.4,0,1);
+        const turn=new THREE.Quaternion().setFromAxisAngle(axis,twist);worldRotation(side+'UpperArm',turn.multiply(upperWorld));
+      }
+      if(!aim(side+'Forearm',rest.get(side+'Hand').position,fore))return false;
+      // Hand / foot articulation is not available from the 17-joint model.
+      const foreWorld=new THREE.Quaternion();bones.get(side+'Forearm').getWorldQuaternion(foreWorld);worldRotation(side+'Hand',foreWorld);
+      if(!aim(side+'Thigh',rest.get(side+'Shin').position,thigh))return false;
+      if(!aim(side+'Shin',rest.get(side+'Foot').position,shin))return false;
+      worldRotation(side+'Foot',pelvis);
+      lift[index]=Math.min(1,elevation/.7071);
+      bend[index]=THREE.MathUtils.clamp((arm.angleTo(fore)-Math.PI/6)/THREE.MathUtils.degToRad(80),0,1);
+   }
+   character.traverse(n=>{if(n.morphTargetInfluences){const weights=[lift[0],lift[1],bend[0],bend[1]];for(let i=0;i<Math.min(4,n.morphTargetInfluences.length);i++)n.morphTargetInfluences[i]=weights[i];}});
+   character.updateMatrixWorld(true);return true;
+ }
+ function snapshotDirections(frame){
+   if(!frame?.joints_3d)return null;
+   const p=frame.joints_3d.map(v=>new THREE.Vector3(v[0],v[1],-v[2]));
+   const position=name=>bones.get(name).getWorldPosition(new THREE.Vector3());
+   const errors=[];
+   for(const [a,b,name,child]of [[1,2,'RightThigh','RightShin'],[2,3,'RightShin','RightFoot'],[4,5,'LeftThigh','LeftShin'],[5,6,'LeftShin','LeftFoot'],[11,12,'LeftUpperArm','LeftForearm'],[12,13,'LeftForearm','LeftHand'],[14,15,'RightUpperArm','RightForearm'],[15,16,'RightForearm','RightHand']]){
+      errors.push(THREE.MathUtils.radToDeg(position(child).sub(position(name)).angleTo(p[b].clone().sub(p[a]))));
+   }
+   const up=p[11].clone().add(p[14]).sub(p[1]).sub(p[4]);
+   return {compared_limb_segments:errors.length,max_limb_direction_error_degrees:Math.max(...errors),
+      spine_up_angle_degrees:THREE.MathUtils.radToDeg(position('Chest').sub(position('Hips')).angleTo(up)),
+      authored_bind_spine_up_angle_degrees:THREE.MathUtils.radToDeg(rest.get('Chest').position.angleTo(new THREE.Vector3(0,1,0)))};
+ }
+ return {apply,bones,snapshotDirections};
+}
+function drawOverlay(frame){
+ const canvas=$('overlay'),box=$('video-wrap').getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);
+ const width=Math.max(1,Math.round(box.width*ratio)),height=Math.max(1,Math.round(box.height*ratio));
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,width,height);
+ if(!$('show-overlay').checked||!frame)return;
+ const vw=video.videoWidth||data.source.display_width,vh=video.videoHeight||data.source.display_height;
+ const scale=Math.min(width/vw,height/vh),dw=vw*scale,dh=vh*scale,ox=(width-dw)/2,oy=(height-dh)/2;
+ const pos=i=>[ox+frame.observation_xy[i][0]*dw,oy+frame.observation_xy[i][1]*dh];
+ ctx.strokeStyle='#d6f3b4';ctx.lineWidth=2*ratio;ctx.fillStyle='#e2ffc7';ctx.save();ctx.beginPath();ctx.rect(ox,oy,dw,dh);ctx.clip();
+ for(const [a,b]of edges)if(frame.observed[a]&&frame.observed[b]){const x=pos(a),y=pos(b);ctx.beginPath();ctx.moveTo(...x);ctx.lineTo(...y);ctx.stroke();}
+ for(let i=0;i<17;i++)if(frame.observed[i]){ctx.beginPath();ctx.arc(...pos(i),3*ratio,0,Math.PI*2);ctx.fill();}
+ ctx.restore();
+}
+function updateFromVideo(mediaTime=video.currentTime){
+ if(!ready)return;
+ const clipTime=THREE.MathUtils.clamp(mediaTime-sourceStart,0,duration),us=Math.round(clipTime*1e6);
+ const [index,frame]=sampleAt(us);lastIndex=index;
+ let state='missing',visible=false;
+ model.visible = false;
+ if(frame?.status==='inferred'&&frame.joints_3d){visible=rig.apply(frame);model.visible=visible;state=visible?'inferred':'degenerate';}
+ else if(frame)state=frame.status;
+ const observed=frame?frame.observed.filter(Boolean).length:0;
+ resultSkeleton.visible=false;
+ if($('show-skeleton').checked&&frame?.joints_3d){
+   const positions=resultSkeleton.geometry.attributes.position;
+   let i=0;for(const edge of edges)for(const joint of edge){const v=frame.joints_3d[joint];positions.setXYZ(i++,v[0],v[1],-v[2]);}
+   positions.needsUpdate=true;resultSkeleton.geometry.computeBoundingSphere();resultSkeleton.visible=true;
+ }
+ const labels={inferred:constrained?'TCN + 2D・신체 제약 실험':'TCN 원시 추정 · 품질 검토 필요',missing:'관측 / 표본 없음 · 캐릭터 숨김',insufficient_observations:'2D 관측 부족 · 캐릭터 숨김',degenerate:'퇴화한 추정 자세 · 캐릭터 숨김'};
+ $('status').textContent=labels[state]+' · 2D 관측 '+observed+'/17';
+ $('seek').value=clipTime;$('time').textContent=clipTime.toFixed(3)+' / '+duration.toFixed(3)+'초';
+ $('source-time').textContent='원본 시각 '+mediaTime.toFixed(3)+'초';
+ $('sample-time').textContent=frame?'모델 표본 '+(frame.timestamp_us/1e6).toFixed(3)+'초 · 원본 PTS '+frame.source_pts:'모델 표본 없음';
+ drawOverlay(frame);lastState=state;lastVideoTime=mediaTime;
+ Object.assign(snapshot,{ready:true,characterVisible:visible,skeletonVisible:resultSkeleton.visible,status:state,frameIndex:index,sourceTimeUs:Math.round(mediaTime*1e6),sampleTimeUs:frame?.timestamp_us??null,renderedFrames});
+ if(mediaTime>=sourceStart+duration-.00001&&!video.paused)video.pause();
+}
+function seekTo(seconds){if(!Number.isFinite(seconds))return;video.pause();seekPending=true;video.currentTime=sourceStart+THREE.MathUtils.clamp(seconds,0,duration);}
+$('seek').addEventListener('input',event=>seekTo(Number(event.target.value)));
+$('play').onclick=async()=>{try{if(video.paused){if(video.currentTime>=sourceStart+duration-.001)video.currentTime=sourceStart;await video.play();}else video.pause();}catch(e){showError(e);}};
+$('speed').onchange=event=>{video.playbackRate=Number(event.target.value);};
+$('show-overlay').onchange=()=>updateFromVideo();
+$('show-skeleton').onchange=()=>updateFromVideo();
+video.addEventListener('play',()=>{$('play').textContent='일시정지';});video.addEventListener('pause',()=>{$('play').textContent='재생';});
+video.addEventListener('seeked',()=>{seekPending=false;updateFromVideo();});
+video.addEventListener('error',()=>showError(Error('브라우저에서 원본 영상을 디코딩할 수 없습니다.')));
+async function boot(){
+ const canvas=$('stage');canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();showError(Error('3D 그래픽 컨텍스트가 중단되었습니다. 페이지를 다시 열어 주세요.'));});renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x1b2920);renderer.outputColorSpace=THREE.SRGBColorSpace;
+ scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xfff5e9,0x698274,2.2));
+ for(const [x,y,z,intensity]of [[-2,4,3,2.1],[3,1,1,.9],[1,3,-4,1.5]]){const light=new THREE.DirectionalLight(0xfff6ea,intensity);light.position.set(x,y,z);scene.add(light);}
+ const grid=new THREE.GridHelper(4,20,0x60785d,0x324a37);grid.position.y=-1;scene.add(grid);
+ const gltf=await new GLTFLoader().loadAsync('./athlete.glb');model=gltf.scene;model.visible=false;scene.add(model);rig=createRig(model);
+ const skeletonGeometry=new THREE.BufferGeometry();skeletonGeometry.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(edges.length*6),3));
+ resultSkeleton=new THREE.LineSegments(skeletonGeometry,new THREE.LineBasicMaterial({color:0xffd27b,depthTest:false,transparent:true,opacity:.95}));resultSkeleton.visible=false;resultSkeleton.renderOrder=10;scene.add(resultSkeleton);
+ camera=new THREE.PerspectiveCamera(38,1,.04,40);camera.position.set(0,.35,3.8);
+ controls=new OrbitControls(camera,canvas);controls.target.set(0,.05,0);controls.minDistance=1.1;controls.maxDistance=8;controls.enableDamping=true;controls.update();controls.saveState();
+ $('reset').onclick=()=>{controls.reset();controls.update();};
+ if(video.readyState<1)await new Promise((resolve,reject)=>{video.addEventListener('loadedmetadata',resolve,{once:true});video.addEventListener('error',()=>reject(Error('영상 메타데이터를 읽을 수 없습니다.')),{once:true});});
+ if(!Number.isFinite(video.duration)||sourceStart+duration>video.duration+.1)throw Error('결과 구간이 원본 영상 길이를 벗어납니다.');
+ const expectedRatio=data.source.display_width/data.source.display_height;
+ if(Math.abs(video.videoWidth/video.videoHeight-expectedRatio)>.01)throw Error('원본 영상 회전 / 화면 크기가 관측 좌표와 다릅니다.');
+ ready=true;snapshot.ready=true;$('play').disabled=false;$('loading').textContent='';
+ video.currentTime=sourceStart;updateFromVideo(sourceStart);
+ function decodedFrame(now,meta){if(!seekPending)updateFromVideo(meta.mediaTime);video.requestVideoFrameCallback(decodedFrame);}
+ if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(decodedFrame);
+ function tick(){
+   const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight);
+   if(canvas.width!==Math.round(width*renderer.getPixelRatio())||canvas.height!==Math.round(height*renderer.getPixelRatio())){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();drawOverlay(lastIndex>=0?frames[lastIndex]:null);}
+   if(!video.requestVideoFrameCallback&&!seekPending&&lastVideoTime!==video.currentTime)updateFromVideo();
+   controls.update();renderer.render(scene,camera);renderedFrames++;snapshot.renderedFrames=renderedFrames;requestAnimationFrame(tick);
+ }
+ requestAnimationFrame(tick);
+}
+boot().catch(showError);
+</script>
+</body></html>

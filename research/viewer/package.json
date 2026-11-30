@@ -1,0 +1,12 @@
+{
+  "name": "up-physical-local-motion-viewer-tools",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Local offline viewer dependencies and installed-Chrome verification",
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1"
+  }
+}

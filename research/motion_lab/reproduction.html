@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Motion Lab · 학습 동작 재현</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101916;color:#edf4ec;font:15px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}main{max-width:1400px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;gap:20px;align-items:center}.eyebrow{font-size:12px;letter-spacing:.12em;color:#b6d4b4}h1{font-size:30px;letter-spacing:-.05em;margin:9px 0}p{line-height:1.6}.intro{margin:0;color:#b9cdbd;font-size:14px}.badge{padding:9px 13px;background:#2c4130;border-radius:99px;font-size:12px;white-space:nowrap}.scope{padding:12px 16px;border:1px solid #9a7b47;background:#302a20;color:#efdfbd;border-radius:10px;font-size:13px;margin:20px 0}.selection{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0}button,select{font:inherit;color:#edf4eb;background:#263a2d;border:1px solid #4b6551;border-radius:8px;padding:9px 13px;cursor:pointer}select{max-width:100%}button:disabled{opacity:.5;cursor:wait}#play{background:#cee5c2;color:#19301d;font-weight:650;min-width:88px}.views{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{background:#17231c;border:1px solid #344b3b;border-radius:14px;overflow:hidden}h2{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin:0;padding:14px 17px;border-bottom:1px solid #344b3b}h2 span{font-weight:400;font-size:12px;color:#adbfad}.viewport{height:440px;max-height:56vh;min-height:280px;position:relative}.viewport canvas{width:100%;height:100%;display:block;touch-action:none}.caption{padding:11px 16px;margin:0;color:#acc0af;font-size:12px;min-height:59px}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0 12px}label{font-size:13px;color:#c1d1bf}#time{margin-left:auto;font-variant-numeric:tabular-nums;font-size:14px}#seek{width:100%;accent-color:#c5e4b8}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:17px 0}.metric{background:#1b2b20;border:1px solid #354e3a;border-radius:10px;padding:12px}.metric small{display:block;color:#b1c6b2;font-size:12px;margin-bottom:6px}.metric b{font-size:21px;font-variant-numeric:tabular-nums;font-weight:600}.status{padding:12px 15px;background:#243d2b;border:1px solid #4b6952;border-radius:10px;font-size:13px;line-height:1.7}.status.failed{background:#3b2b23;border-color:#a58163;color:#ffe1c4}.notes{color:#a6bda9;font-size:12px;line-height:1.8}details{margin-top:18px}summary{cursor:pointer}pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}#clock{font-size:12px;color:#b6c9b6;margin:8px 0}.error{color:#ffd1ba}
+@media(max-width:800px){main{padding:16px}header{align-items:flex-start;flex-direction:column}.views{grid-template-columns:1fr}.viewport{height:360px;max-height:52vh}.metrics{grid-template-columns:1fr 1fr}h1{font-size:26px}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head><body><main>
+<header><div><div class="eyebrow">MOTION LAB / LEARNED REPRODUCTION</div><h1>학습한 동작을 실제로 재현하는가</h1><p class="intro">모캡의 3D 정답과 자체 학습 모델의 원시 출력을 같은 시각에 비교합니다.</p></div><span class="badge">소수 동작 재현 시험</span></header>
+<p class="scope">이 화면은 학습에 사용한 동작의 재현 시험입니다. 실제 영상·새로운 사람에 대한 복원 정확도 검증이 아닙니다. 원본 RGB 영상은 포함되어 있지 않습니다.</p>
+<div class="selection"><label for="clip">동작 선택</label><select id="clip" disabled></select><span id="source" class="notes"></span></div>
+<div class="views">
+<section class="panel"><h2>모캡 정답 <span>왼쪽 드래그로 양쪽 시점 회전</span></h2><div class="viewport"><canvas id="reference" aria-label="모션 캡처 정답 캐릭터"></canvas></div><p class="caption">측정 모캡에서 정의한 몸 관절입니다. 캐릭터 체형·손발·목과 머리 방향은 표시용이며 실제 인물 외형이 아닙니다.</p></section>
+<section class="panel"><h2>학습 모델 · 원시 출력 <span>정답과 동기 재생</span></h2><div class="viewport"><canvas id="prediction" aria-label="직접 학습한 TCN의 원시 예측 캐릭터"></canvas></div><p class="caption">2D 입력에서 모델이 예측한 3D입니다. 정답 좌표 대체나 2D 제약 맞춤을 적용하지 않습니다. 골격 표시로 원시 좌표를 함께 확인할 수 있습니다.</p></section>
+</div>
+<div class="controls"><button id="play" disabled>재생</button><select id="speed" aria-label="재생 속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select><button id="reset">시점 초기화</button><label><input id="skeleton" type="checkbox" checked> 원시 골격</label><span id="time">0.000초</span></div>
+<input id="seek" type="range" aria-label="재현 구간 시각" min="0" value="0" step=".001"><p id="clock">표본 시각 —</p>
+<div class="metrics"><div class="metric"><small>평균 관절 오차</small><b id="pose-error">—</b></div><div class="metric"><small>정적 평균 자세의 오차</small><b id="baseline-error">—</b></div><div class="metric"><small>움직임 크기 유지</small><b id="motion-retention">—</b></div><div class="metric"><small>뼈 길이 평균 오차</small><b id="bone-error">—</b></div></div>
+<p id="status" class="status" role="status">로컬 자료를 여는 중입니다.</p>
+<div class="notes"><p>수치는 목·머리 표시 근사점과 골반 원점을 제외한 몸 관절에서 계산합니다. 전신 이동·접지·손발 관절은 평가하지 않습니다.</p><p>골격은 원시 좌표를 표시하고, 캐릭터는 제작된 뼈 길이로 같은 방향을 따라갑니다. 보기 좋은 외형이 원시 관절 정확도를 증명하지 않습니다.</p><details><summary>관절·학습·출처와 재현 기준</summary><pre id="provenance"></pre></details></div>
+</main><script id="reproduction" type="application/json">__REPRODUCTION_JSON__</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id),data=JSON.parse($('reproduction').textContent);
+const edges=[[0,1],[1,2],[2,3],[0,4],[4,5],[5,6],[0,7],[7,8],[8,11],[11,12],[12,13],[8,14],[14,15],[15,16],[1,4],[11,14]];
+let selected=0,clock=0,playing=false,ready=false,lastTick=null,renderedFrames=0;
+const displays=[];let controls;
+const state={ready:false,clipIndex:0,frameIndex:0,timeUs:0,sampleTimeUs:0,referenceVisible:false,predictionVisible:false,skeletonVisible:false,renderedFrames:0};
+const current=()=>data.clips[selected];
+const startUs=()=>current().timestamps_us[0];
+const duration=()=> (current().timestamps_us.at(-1)-startUs())/1e6;
+const relative=points=>points.map(v=>v.map((x,k)=>x-points[0][k]));
+window.motionReproduction={snapshot:()=>({...state}),seek:s=>{playing=false;clock=Math.min(duration(),Math.max(0,Number(s)||0));update();},pause:()=>{playing=false;update();},selectClip:i=>selectClip(Number(i)),directions:()=>displays.map((d,i)=>d.model.visible?d.rig.snapshotDirections({joints_3d:relative(current()[i?'prediction':'reference'][state.frameIndex])}):null)};
+__RIG_IMPLEMENTATION__
+function sampleIndex(us){const times=current().timestamps_us;let a=0,b=times.length;while(a<b){const m=(a+b)>>>1;if(times[m]<=us)a=m+1;else b=m;}return Math.max(0,a-1);}
+function format(value,scale=1,suffix=''){return Number.isFinite(value)?(value*scale).toFixed(2)+suffix:'미판정';}
+function selectClip(index){if(!Number.isInteger(index)||index<0||index>=data.clips.length)return;selected=index;clock=0;playing=false;$('clip').value=String(index);$('seek').max=duration();
+ const clip=current(),report=clip.reproduction_metrics,m=report.metrics;
+ $('source').textContent=clip.source_id+' · '+clip.timestamps_us.length+'표본';
+ $('pose-error').textContent=format(m.mpjpe_m,100,' cm');$('baseline-error').textContent=format(m.static_baseline_mpjpe_m,100,' cm');
+ $('motion-retention').textContent=format(m.motion_retention_ratio,100,'%');$('bone-error').textContent=format(m.bone_length_mae_m,100,' cm');
+ $('status').classList.toggle('failed',!report.passed);const failed=Object.entries(report.gates).filter(([k,v])=>v.passed!==true).map(([k])=>k);
+ $('status').textContent=(report.passed?'소수 동작 재현 기준 통과':'소수 동작 재현 기준 '+(report.status==='inconclusive'?'미판정':'실패'))+' · 실제 영상 일반화는 미검증'+(failed.length?' · 확인 항목: '+failed.join(', '):'');
+ $('provenance').textContent=JSON.stringify({scope:data.scope,checkpoint:data.checkpoint,clip:{source_id:clip.source_id,subject_id:clip.subject_id,input_sha256:clip.input_sha256,reference_array_sha256:clip.reference_array_sha256,prediction_array_sha256:clip.prediction_array_sha256},reproduction_metrics:report,display:data.display,limitations:data.limitations},null,2);update();}
+function update(){
+ if(!ready)return;const us=startUs()+Math.round(clock*1e6),index=sampleIndex(us),clip=current();
+ displays.forEach((d,i)=>{const points=relative(clip[i?'prediction':'reference'][index]);d.model.visible=d.rig.apply({joints_3d:points});const attr=d.skeleton.geometry.getAttribute('position');let k=0;for(const [a,b]of edges)for(const j of [a,b]){attr.array[k++]=points[j][0];attr.array[k++]=points[j][1];attr.array[k++]=points[j][2];}attr.needsUpdate=true;d.skeleton.geometry.computeBoundingSphere();d.skeleton.visible=$('skeleton').checked;});
+ $('seek').value=clock;$('time').textContent=clock.toFixed(3)+' / '+duration().toFixed(3)+'초';$('clock').textContent='공유 표본 시각 '+((clip.timestamps_us[index]-startUs())/1e6).toFixed(3)+'초 · 표본 '+index+' · 현재 관절 오차 '+format(clip.reproduction_metrics.per_frame_mpjpe_m[index],100,' cm');$('play').textContent=playing?'일시정지':'재생';
+ Object.assign(state,{clipIndex:selected,frameIndex:index,timeUs:Math.round(clock*1e6),sampleTimeUs:clip.timestamps_us[index]-startUs(),referenceVisible:displays[0].model.visible,predictionVisible:displays[1].model.visible,skeletonVisible:displays.every(d=>d.skeleton.visible),renderedFrames});
+}
+function showError(error){playing=false;$('status').classList.add('failed');$('status').textContent='재현 자료를 열 수 없습니다. '+error.message;console.error(error);}
+$('clip').onchange=e=>selectClip(Number(e.target.value));$('seek').oninput=e=>{playing=false;clock=Number(e.target.value);update();};$('play').onclick=()=>{if(clock>=duration())clock=0;playing=!playing;update();};$('skeleton').onchange=update;
+async function boot(){
+ for(const [i,clip]of data.clips.entries()){const option=document.createElement('option');option.value=i;option.textContent=clip.label||clip.source_id;$('clip').append(option);}
+ for(const id of ['reference','prediction']){
+  const canvas=$(id),renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x1b2920);renderer.outputColorSpace=THREE.SRGBColorSpace;
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showError(Error('3D 그래픽 컨텍스트가 중단되었습니다.'));});
+  const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xfff5e9,0x698274,2.2));
+  for(const [x,y,z,intensity]of [[-2,4,3,2.1],[3,1,1,.9],[1,3,-4,1.5]]){const light=new THREE.DirectionalLight(0xfff6ea,intensity);light.position.set(x,y,z);scene.add(light);}
+  const grid=new THREE.GridHelper(4,20,0x60785d,0x324a37);grid.position.y=-1;scene.add(grid);
+  const gltf=await new GLTFLoader().loadAsync('./athlete.glb'),model=gltf.scene;scene.add(model);const rig=createRig(model);
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(edges.length*6),3));
+  const skeleton=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:id==='reference'?0xc7edab:0xffd28c,depthTest:false,transparent:true,opacity:.85}));skeleton.renderOrder=10;scene.add(skeleton);
+  const camera=new THREE.PerspectiveCamera(38,1,.04,40);camera.position.set(0,.35,3.8);displays.push({canvas,renderer,scene,model,rig,skeleton,camera});
+ }
+ controls=new OrbitControls(displays[0].camera,displays[0].canvas);controls.target.set(0,.05,0);controls.minDistance=1.1;controls.maxDistance=8;controls.enableDamping=true;controls.update();controls.saveState();$('reset').onclick=()=>{controls.reset();controls.update();};
+ ready=true;state.ready=true;$('clip').disabled=false;$('play').disabled=false;selectClip(0);
+ function tick(now){
+  const delta=lastTick===null?0:Math.min(.1,(now-lastTick)/1000);lastTick=now;
+  if(playing){clock=Math.min(duration(),clock+delta*Number($('speed').value));if(clock>=duration())playing=false;update();}
+  controls.update();
+  displays.forEach((d,i)=>{const width=Math.max(1,d.canvas.clientWidth),height=Math.max(1,d.canvas.clientHeight);if(d.canvas.width!==Math.round(width*d.renderer.getPixelRatio())||d.canvas.height!==Math.round(height*d.renderer.getPixelRatio())){d.renderer.setSize(width,height,false);d.camera.aspect=width/height;d.camera.updateProjectionMatrix();}if(i){d.camera.position.copy(displays[0].camera.position);d.camera.quaternion.copy(displays[0].camera.quaternion);}d.renderer.render(d.scene,d.camera);});renderedFrames++;state.renderedFrames=renderedFrames;requestAnimationFrame(tick);
+ }requestAnimationFrame(tick);
+}
+boot().catch(showError);
+</script></body></html>

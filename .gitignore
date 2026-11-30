@@ -37,3 +37,11 @@ pipeline/models/*.task
 *.mp4
 *.mov
 *.avi
+
+# Independent motion research: local environments and generated/private assets
+.venv-motion/
+research/data/
+research/runs/
+research/**/__pycache__/
+research/**/*.pyc
+research/viewer/node_modules/
