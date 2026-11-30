@@ -29,3 +29,18 @@
 ## 결정 로그 (Intent — 최신이 위)
 
 - (여기에 "왜 이렇게 디자인했나"를 날짜와 함께 축적한다)
+
+- **Intent · 2026-11-19**: 앱 화면은 화이트 모드가 기본이다. 계정 및 설정의 화면 테마에서
+  화이트 모드와 다크 모드를 선택한다. 선택은 기기에 저장하며 두 모드에서 테니스공 라임을 쓴다.
+
+- **Intent · 2026-11-18**: 첫 화면에서 영상으로 3D 만들기와 직접 촬영을 제공한다. 하단 탐색은
+  홈·내 영상·경기·커뮤니티로 구성하며 지역 경기와 개인 경기 기록은 경기 탭에 둔다.
+  테니스공 라임은 주요 액션과 선택 배경에 쓰고, 그 위에 어두운 글자를 표시한다.
+  원본과 아바타를 나란히 배치하고 재생 조작을 가까이 둔다. 대상이 명확하면 기존 자동 분석을 사용한다.
+
+- **Intent · 2026-11-05**: Capture UI separates `영상 추가 / 내 영상 / 설정`. Library starts the
+  workflow; video cards prioritize3D then source playback. Session IDs, file/FPS metadata and
+  manual export/upload remain available but do not dominate the screen. Required metadata stays
+  vertically readable, including imports; no automatic exercise labels are invented. Import is
+  default and does not open the camera. Native offwhite/teal light and matched dark themes keep
+  touch targets at least48dp; technical server setup is optional and isolated in settings.

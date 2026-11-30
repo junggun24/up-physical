@@ -1,39 +1,51 @@
-# backend (Go)
+# Up Physical
 
-운영용 백엔드. `../services/` 의 Python 참조구현(인제스션·워커·오브젝트스토어, 5/5 테스트 통과)을
-Go 로 이식한다. 계약 검증은 `../contracts/skeleton-stream/` 스키마를 따른다.
+휴대폰 영상으로 운동 동작을 추정하고, 관절 데이터만으로 기본 3D 아바타를 재생하는 프로젝트.
+**첫 제품은 업피지컬의 테니스 버전**이며, 일반 사용자의 개인 연습·비교·성장 기록을 먼저 검증한다.
+촬영·모션 데이터·재생·계정은 다른 운동에도 재사용하고, 종목별 동작·평가·도구·경기 규칙을 분리하는 방향이다.
+현재 운동명·동작명은 자유 입력이다. 공통 재생 지원과 종목별 분석 정확도 검증은 구분한다.
+
+제품 계획: [전체 TODO](TODOLIST.md) · [테니스 우선·다른 운동 호환 및 우선순위](.harness/plans/2026-11-18-tennis-first-multisport-roadmap.md).
+
+현재 기능 개발은 [SNS·수동 경기 기록·커뮤니티/지역 경기 계획](.harness/plans/2026-11-18-product-456-development.md)을 따른다. 당분간 전체 무료이며 가격·구독은 후속이다. 원본뿐 아니라 편집 영상도 앱 서버에 저장하지 않는다. SNS 결과물은 사용자가 기기에 저장하거나 OS 공유로 전송한다. 커뮤니티·경기 기록부터 진행하고 베스트샷은 보류, 코치 매칭은 후속이다. 코드 빌드·단위 검사와 실제 기기 사용 검증은 구분한다.
+
+추가 기능의 코드·검증 범위: [로컬 SNS 영상·캐릭터 꾸미기](.harness/wiki/local-clips-and-avatar-outfits.md), [수동 코트·경기 관측](.harness/wiki/manual-match-review.md), [공통 계정·텍스트 커뮤니티](.harness/wiki/text-community-and-accounts.md), [지역 모집·확인 경기·게임차 랭킹](.harness/wiki/regional-matchplay.md). 서버 기능은0007·0008 마이그레이션이 필요하며 운영 DB에 자동 적용하지 않았다. 원본 영상의 자동 공 추적이나 AI 전술 평가 완료를 의미하지 않는다.
+
+[개인 경기기록·게스트 가입 후 연결·점수 정정](.harness/wiki/personal-match-records.md)은0009 마이그레이션을 사용하며 로컬 DB·실제 폰 A/B v4 검사를 통과했다. B의 공식 랭킹 검사는 합성 신원이며 실제 다인 카카오 인증·운영 배포와 구분한다.
+
+실기기 합성 테스트용 로컬 서버: **`https://localhost:18443/`**, 계정 **`device-qa-a@up-physical.invalid`**. 암호는 이 작업 공간의0600 [test-login.json](.harness/tmp/device-qa-v1/test-login.json)에 테스트 email/password만 따로 보관한다. 커뮤니티·경기 테스트 데이터는 Mac 서버와 ADB reverse 연결이 필요하며 휴대폰 로컬 촬영·모션 자료와 별개다. [접속·보존·재시작 안내](.harness/tmp/device-qa-v1/README.md)와 합성 DB 백업은 Git에서 제외한 로컬 검증 자료다. 서비스·테스트 데이터를 자동 삭제하지 않는다.
+
+## 현재 개발 범위
+
+1. **영상 수집**: Android 촬영/원본 가져오기, 로컬 원본·메타데이터 보존, ZIP 내보내기,
+   원본은 기기에 보관한다. 여러 방향/반복 촬영을 세션으로 묶는다.
+2. **기본 3D 미리보기**: 영상에서 선택한 한 사람의 관절을 기기에서 추정 → 골반 기준
+   기본 인체 아바타 재생·회전·확대·원본 비교. 단일 영상 추정이며 실기기 검증이 필요하다.
+3. **원본 없는 재생**: 사용자가 동작 저장을 선택하면 월드 관절·신뢰도·시간과 재생용 정보를 계정에 저장한다. 다른 기기는 해당 데이터를 받아 아바타를 재생한다.
+4. **센서 수집**: 다음 단계. 독립 샘플링 원본과 기기 시간 매핑을 세션에 연결한다.
+5. **정밀 3D 재현**: 후속 단계. 카메라 보정·동기화·다인 식별·신체/도구 추적과
+   운동별 검증이 필요하다. 현재 미리보기에서 전신 이동·라켓·자세 점수를 복원하지 않는다.
+
+저장 성공은 촬영 품질·정밀 동기화·자세 분석 성공을 의미하지 않는다. 기존 점수 엔진은
+**개발용 스텁**이며 실제 코칭 평가에 사용하지 않는다.
 
 ## 구조
 
-```
-backend/
-├── cmd/
-│   ├── api/      인제스션 API 서버 (업로드 검증·저장·큐 등록)
-│   └── worker/   분석 워커 (정규화·DTW·채점·타점·리포트)
-├── internal/
-│   ├── contract/   계약 검증 (스키마 로드·불변식)
-│   ├── store/      Postgres 접근
-│   ├── objstore/   MinIO/S3 클라이언트
-│   ├── queue/      잡 큐 (NATS / Redis Streams)
-│   └── analysis/   분석 엔진 바인딩 (engine 이식 대상)
-└── go.mod
-```
+| 경로 | 역할 |
+| --- | --- |
+| `app/` | Android 영상 수집 및 Kotlin 데이터 모듈 |
+| `app/core-motion/` | 추정 관절·결측 시간선·3D 인체 도형·파생 데이터 검증 |
+| `app/app/.../pose/`, `motionviewer/` | 로컬 MediaPipe 영상 추정과 OpenGL 3D 재생 |
+| `contracts/capture-session/` | 운동에 독립적인 로컬 촬영 정보·시간 의미 |
+| `cmd/api/` | 인증 및 관절 동작 저장·복원 API |
+| `cmd/worker/` | 기존 골격 분석 작업 처리 |
+| `internal/` | 계약·저장·큐·인증·엔진 경계 |
+| `pipeline/` | MediaPipe 기반 오프라인 2D 골격 추출 (실영상 품질 검증 필요) |
+| `engine/` | 파이프라인 검증용 스텁 |
+| `db/migrations/`, `deploy/` | PostgreSQL 스키마와 로컬 인프라 |
 
-## 참조 매핑 (Python → Go)
+실행: [RUN.md](RUN.md). 촬영 절차와 시간 한계:
+[영상 수집 가이드](.harness/wiki/video-collection.md).
+기본 3D 범위와 시간·좌표 의미: [3D 미리보기 가이드](.harness/wiki/motion-preview.md).
 
-| Python (services/) | Go (backend/internal/) |
-|---|---|
-| validation.py | contract/ |
-| db.py | store/ |
-| objectstore.py | objstore/ |
-| ingestion.py | cmd/api + internal |
-| worker.py | cmd/worker + analysis/ |
-
-## 로컬 실행 (예정)
-
-```bash
-go run ./cmd/api      # 인제스션 API
-go run ./cmd/worker   # 워커
-```
-
-> 의존 인프라: `../deploy/docker-compose.yml` (Postgres + MinIO) 먼저 기동.
+갤러리 원본은 휴대폰에서 읽고, 기기 여유 공간에 맞춰 전체 영상 또는 선택 구간의 3D 아바타를 만든다. 동작 서버에는 API 업데이트 및 마이그레이션 0006이 필요하다. [동작 동기화 계약](contracts/avatar-sync/README.md).

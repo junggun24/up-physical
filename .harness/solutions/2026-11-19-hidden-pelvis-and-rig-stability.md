@@ -1,0 +1,42 @@
+# 사람과 바닥이 기울어 보이고 떨림이 남는 경우
+
+**Fact.** Exact09:45 `동작`435PTS/420observations was used, not a substituted sports clip. The old pelvis and Chest shared hip→shoulder up, so spine-depth noise tipped unobserved pelvis/neutral legs together. Reliable lower/foot evidence is essentially absent. Camera roll alone does not explain this. World pitch18.18° median and pixel-aspect-corrected image roll1.87° median are different measurements.
+
+**Intent / change.** Separate the hidden pelvis reference from observed Chest direction using a bounded source-time profile plus continuous local strong-leg/image-inversion veto. Preserve original hip center and measured lateral roll/yaw. Fit display rig rotations in SO(3) with source-PTS windows and numeric confidence/repair/protection, including only existing validated bridges. Use the same stable base before landing and racket in viewer and comparison. Morph weights follow final arm rotations. The fixed grid/floor and original source are unchanged; no foot clamp or all-frame upright forcing.
+
+**Fresh host evidence.** `.harness/tmp/level-motion-20261119/full-gates-candidate3.log` passed3 core modules, all app unit tests and both APK builds. `planner-native-pi-check.log` verifies native30Hz ambiguity survives final planner resampling: input and output pair both differ.20023°, additional correction≈0. `reverse-seek-final-check.log` requires exact matrices/morphs across reverse order/cache eviction. `final-source-manifest.json` freezes10 production files, test files,114 main source/resource hashes and APK hashes; `final-source.patch` is a content comparison against pre-edit snapshots. Official `check-app-final.log` also passed; final app233+core10/20/65=328 tests had zero failures/errors/skips. Root owns Go/device completion.
+
+Independent candidate3 actual4-mode comparison: Hips up tilt median18.87→6.07°; Chest step p95/max5.74/15.90→3.53/8.78°; left forearm25.80/89.18→17.33/27.34°; complete tail upper/fore46.18/52.96→15.69/27.34°; Head position midpoint-residual p9535.90→5.01mm. All435 raw/PTS/sample/visibility fields match frozen grid/v7 baseline exactly. These quantify display continuity and distinguish A pelvis separation from B rotation regularization; they do not establish real-world joint accuracy.
+
+**Regression lessons.** Preserve source-native nearπ adjacency before densifying30→60Hz, otherwise180° becomes safe-looking90+90° and introduces a154° output discontinuity. Exactπ quaternion sign,60° repair,35° agreement and20° path hard decisions also caused new jumps; regression tests now compare actual output SO(3) distance across nearby inputs. Keep numeric strengths through outer interpolation/caps. Existing permitted bridges need separate zero observation trust and continuous display regularization/motion support; raw-valid false must not abruptly switch all correction off. Do not replace existing bone-length calibration when adding a source-layout-invariant profile.
+
+**Limits.** Monocular depth and absent legs do not supply gravity/ground truth. A genuine isolated10° rotation becomes5.606°, and90° becomes9° (81° damage); the tested35° impulse and coherent fast80° motion are protected by tests, not a physical classification guarantee. Ambiguous adjacent rotations near180° conservatively retain the original snap. Strong observed fullbody lower matrices/root remain exact; inferred lower geometry changes intentionally. At4.610s the Head residual worsens .342→10.50mm despite aggregate improvement; some control maxima also increase. No universal per-frame or physical-accuracy claim. No interactive FPS claim from offline frame exports or CPU lookup timings. Media is file/panel-only.
+
+**Three review answers.** Hardest decision: separating an unobserved pelvis from measured Chest lean without erasing genuine full-body tilt. Rejected alternative: median whole-clip leveling/always-upright pelvis, because camera pitch and actual lean are ambiguous and clear inverted/fullbody phases must remain. Most uncertain: whether a large one-frame rotation is true fast motion or monocular tracking error; the display prior can damage a genuine impulse and cannot recover ground truth.
+
+**Device status:** scoped PASS for installed APK/source integrity, synchronized GPU capture, independent visual review and IO lookup timing. Foreground play and pause passed on the installed app in the follow-up check. Interactive FPS remains unmeasured. Production source/APKs remain frozen.
+
+## Device CPU / lookup evidence
+
+Root installed the frozen main/test APKs successfully. `device-rig-timing.json` and `device-rig-timing.log` report **no empty rigs** for220 sequential30Hz and440 sequential60Hz queries on the selected actual clip. This is IO-thread preparation/lookup timing, not interactive FPS or physical accuracy.
+
+| Query | p50 wall ms | p95 wall ms | max wall ms |
+| --- | ---: | ---: | ---: |
+| Sequential30Hz full lookup |11.873229|19.446562|59.100469|
+| Sequential60Hz full lookup |6.080208|7.762656|20.173906|
+| Exact cached result |0.000417|0.001198|0.001406|
+| Random seek full lookup |39.396146|52.604791|53.432031|
+
+Cold first lookup807.295885ms (thread CPU797.509623ms) remains a real initialization/buffering cost. Sequential30/60Hz CPU p95 are19.325417/7.076407ms. Max new raw evaluations per30Hz query18, max fixed-window lookups36; total raw2028/filtered819/window14574/native15223, final caches128/96/96. Native-step safety queries are included. These are ordered benchmark phases, not independent cold runs or a screen frame-rate measurement. Synchronized after220 GPU render completed (219 image changes; `device-after-synchronized.log`). Wireless archive transfer interrupted; that partial was not accepted. Resumed archive was subsequently verified against remote SHA and CRC. Final device/source and scoped visual acceptance are recorded below.
+
+## Final device and independent acceptance / Fact
+
+**Scoped PASS.** Root installed main/test APKs and verified installed main SHA `2df7b6678571b7b2ccf351f4cbfc3d18993beb67d105d67c0006cec0af64864b`. `device-final-integrity.json` confirms selected pointer bytes and index+two chunk hashes unchanged; raw video was not written. `root-final-freeze-audit.json` and independent freeze receipts verify production/test/APK hashes still match the frozen candidate, with unrelated dirty UI preserved.
+
+Before/after each rendered220 source-clock frames at30Hz with the same comparison camera and two actual presentation handshakes per pose. After archive46,361,993bytes, remote/local SHA `b90cb29ac5ba1e876aaf91dd62f452e7e1338517c718f33e33a58e2542605cee`, CRC PASS (`after-render-proof.json`); interrupted partial transfer evidence was retained and replaced only by the verified resumed archive. Both MP4s decode220 frames with equal metadata. This fixed export clock is not an interactiveFPS measurement.
+
+Independent QA reported no visible P1 in19 matched pairs spanning0/2s,3.60–3.70s,4.467–4.667s and7.133–7.30s: whole-body tipping reduced while torso bend remains, wrist/arm transitions look more continuous. Body presence was checked in all220 controlled ROIs. This is selected-frame review plus numerical/full-frame presence checks, not full-video manual inspection or ground truth. Low-confidence4.5s arm-behind-torso behavior and neutral returns remain. The10°/90° genuine impulse damage and4.610s local Head-residual increase above remain explicit limits.
+
+**Foreground interactive playback: PASS.** After the user made the phone available, the installed app opened the 7.3-second `동작` analysis from Recent analyses. The 3D view showed the correction notice. The counter advanced during playback, then held at 2.1 seconds after pausing. The avatar viewport changed between the sampled frames. The viewer also displayed a racket-data read error. This check covers the 3D playback controls and two viewport samples. Interactive frame rate and full-video visual behavior remain unmeasured. Evidence: `device-foreground-playback.json`.
+
+Media is saved only: `.harness/tmp/level-motion-20261119/panel/index.html`, `panel/before.mp4`, `panel/after.mp4`; `panel-http-media-proof.json` records file serving/media checks. No media was emitted inline. Final receipt: `.harness/tmp/level-motion-20261119/review/final-visual-report.json`; aggregate scope/evidence: `final-verification.json`. The comparison panel opening request was queued; actual panel opening was not observed and is not claimed.

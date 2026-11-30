@@ -6,9 +6,9 @@
 
 ## 1. 이 저장소가 무엇인가
 
-`github.com/upphysical/backend` — 테니스 코칭(업 피지컬)의 **운영 백엔드**.
-골격 스트림을 업로드받아 검증·저장하고(인제스션 API), 분석 워커가 큐를 소비해
-Python 분석 엔진을 호출하고 결과를 저장한다.
+`github.com/junggun24/up-physical` — 운동 영상 수집과 움직임 분석을 위한 프로젝트.
+휴대폰에서 영상 원본을 처리한다. 서버에는 아바타 재생용 관절·시간과 사용자가 선택한 텍스트·경기 기록만 보낸다. 원본 영상·음성과 편집 영상 모두 서버 임시 파일·DB·오브젝트 스토리지에 저장하지 않는다. SNS 편집본은 사용자가 기기에 저장하거나 OS 공유로 전송한다. 당분간 전체 무료이며 구독·유료 잠금을 만들지 않는다.
+기존 골격 API/워커는 Python 분석 엔진 경계 뒤에서 동작하며, 현재 포함된 엔진은 개발 스텁이다.
 
 ```
 cmd/api/      인제스션 & 결과 조회 API (net/http, Go 1.22 라우팅)
@@ -22,9 +22,10 @@ internal/analysis/   Python 엔진 subprocess 호출 경계
 internal/auth/        JWT 발급·검증, 비밀번호 해시
 ```
 
-> **경계 주의** — 분석 엔진(`engine/`), 참조구현(`services/`), 계약 원본
-> (`contracts/skeleton-stream/`), 인프라(`deploy/`), 마이그레이션(`db/`)은 **이 저장소 밖**에 있다.
-> 여기서는 인터페이스 경계(`internal/analysis`, `internal/contract`)만 관리한다.
+> **경계 주의** — `app/`, 개발 엔진(`engine/`), 인프라(`deploy/`), 마이그레이션(`db/`),
+> 영상 계약(`contracts/capture-session/`)은 리포 안에 있다. 과거 실엔진·참조구현(`services/`)·
+> 골격 계약 원본(`contracts/skeleton-stream/`)은 이 리포에 포함되어 있지 않다.
+> 원본 영상·향후 센서 스트림·분석 결과는 별도 데이터 자산으로 유지한다.
 
 ## 2. Trust Rule (충돌 시 진실의 우선순위)
 

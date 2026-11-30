@@ -1,5 +1,43 @@
 # pipeline — 영상 → 레퍼런스 골격 스트림
 
+## Mac에서 지지발을 고정한 아바타 재생 비교
+
+정지 카메라가 똑바로 촬영한 영상의 저장 관절, 앱에서 내보낸 재생 행렬, 동일한 선수 GLB를 사용한다.
+아래처럼 접지 시각과 발을 지정하면 자동으로 찾은 접지 후보 중 그 한 구간만 바꾼다.
+입력 영상이나 수동 픽셀 표시는 읽지 않는다.
+
+```sh
+python3 pipeline/ground_playback.py /tmp/serve/raw /tmp/serve/raw-playback.json \
+  app/app/src/main/assets/athlete.glb /tmp/serve/landing --support LeftFoot --at-us 3900000
+```
+
+`grounded-playback.json`을 기존 재생 파일과 같은 카메라로 비교할 수 있다.
+`grounding-report.json`에는 glTF 미터 단위로 신발 밑창의 기준점, 원래 위치, 보정 위치,
+골반 이동량과 다리 IK 적용 강도가 들어 있다. `--root-only`를 지정하면 골반 이동만 적용한
+중간 결과가 나온다. 발끝·뒤꿈치의 화면 관측에서 지지 여부를 추정하며, 실제 코트의 높이와
+선수의 절대 위치는 이 데이터로 측정할 수 없다.
+
+## Mac에서 저장된 관절 재생 데이터 보정
+
+`refine_motion.py`는 영상 파일 없이 동작한다. 입력 디렉터리에 앱에서 생성한 `index.json`과
+해당 `chunk-*.json`을 함께 둔다. Python 3와 NumPy가 필요하다. 출력 위치는 새 디렉터리로 지정한다.
+
+```sh
+python3 pipeline/refine_motion.py /tmp/serve/raw /tmp/serve/refined
+python3 -m unittest discover -s pipeline -p 'test_refine_motion.py'
+```
+
+앱의 관절 청크 형식과 시간축을 유지해 원본과 같은 재생 경로로 비교할 수 있다.
+출력의 `refinement-report.json`에는 입력 해시, 보정 시각, 관절 번호, 적용한 변위(미터)가 들어 있다.
+화면 관측점과 검출 신뢰도는 보존된다. 보정 결과는 재생용 추정치다.
+
+- 팔·다리 뼈의 깊이가 짧게 튈 때 앞뒤 관측과 화면상의 방향 변화를 함께 확인한다.
+- 발목·뒤꿈치·발끝이 화면에서 안정적인 구간에서는 낮은 쪽 발의 단발성 깊이 이상치를 점검한다.
+  단일 시점의 골반 기준 좌표만으로 실제 지면 접촉이나 코트 위 절대 위치를 확인할 수 없다.
+- 강하게 관측된 손목이 몸통과 다리로 추정한 투영에서 연속으로 벗어나면, 해당 팔꿈치에서도
+  투영이 유효한지 확인한 뒤 손목과 손가락의 월드 XY를 함께 조정한다. 카메라 보정값이 없는 영상에는
+  이 투영이 근사치이므로 작은 이동량만 허용한다.
+
 레퍼런스("정답지") 후보를 만드는 오프라인 파이프라인. 앱 카메라(F2) 완성과 무관하게 동작한다.
 
 ```
@@ -62,3 +100,9 @@ curl -L -o pipeline/models/pose_landmarker_full.task \
 - 단일 인물(`num_poses=1`) 고정. 코치+수강생이 함께 나오는 구간은 레퍼런스로 쓰지 않는다.
 - `capture.source` 는 계약 열거값이 `{on_device, tracking_camera}` 뿐이라 영상 추출 소스를
   정확히 표기할 값이 없다 — 계약 소유자와 합의 필요 (현재는 앱과 동일 파이프라인 가정).
+
+### Mac 서브 라켓 재구성
+
+`detect_racket.py VIDEO RAW_JOINT_DIRECTORY MODEL OUTPUT.jsonl`는 원래 영상의 해시와 길이를 확인하고 선수의 손 주변에서 라켓을 찾는다. 이 실험은 Python 3.11, MediaPipe 0.10.21, NumPy, ffmpeg/ffprobe와 앱의 `efficientdet_lite0_int8.tflite`를 사용했다. 결과는 30Hz에서 선택한 원본 PTS, 픽셀 박스, 점수, 근접한 손 후보이다. 두 손이 가까우면 후보는 실제 쥔 손과 다를 수 있다.
+
+`racket_track.py`는 원본에서 표시한 손잡이·헤드 중심과 가림 구간을 시간축에 맞춘다. `racket_face.py TRACK.json SPANS.json FACE.json`는 일부 장면의 테두리 너비로 화면에 보일 면의 기울기 크기를 정한다. 깊이를 알 수 없어 축은 영상 평면에 놓고, 기울기의 부호는 하나의 표시 방향을 선택했다. 근거가 없는 시점에서는 라켓을 숨긴다. [서브 실험의 비교 기준](../.harness/solutions/2026-11-16-serve-stance-and-racket.md)
