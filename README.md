@@ -37,3 +37,9 @@ go run ./cmd/worker   # 워커
 ```
 
 > 의존 인프라: `../deploy/docker-compose.yml` (Postgres + MinIO) 먼저 기동.
+
+## 자체 학습 동작 모델 연구
+
+Mac CPU/MPS 및 별도 NVIDIA PC에서 작은 시간 모델을 처음부터 학습하는
+[로컬 연구 도구](research/README.md)를 추가했다. 현재 백엔드·앱과 분리된 모캡 투영 실험이며,
+실제 영상의 3D 품질이나 상용 정확도를 검증한 결과는 아니다.

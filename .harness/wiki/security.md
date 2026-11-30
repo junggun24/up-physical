@@ -50,4 +50,5 @@
 
 ## 결정 로그 (최신이 위)
 
+- 2026-11-17 / Fact — floor 연구 입력 경계를 별도 검수했다. 새 helper의 unsigned frame-ID wrap과 NPZ 후행 count 검증을 수정했고, safe loaders·native/time/retry 상한·공식2D 자산/소스 hash·GT/S8 경계를 확인했다. [실험 계획](../plans/2026-11-17-floor-expanded-motion.md)과 `research/runs/floor-expanded-protocol-v1/input-boundary-security-review.json`에 범위/증거를 남겼다. 로컬 연구 API 검수이며 Go/auth/운영 보안 변경이나3D 품질 인증은 아니다. 기능 후보·최종 전체 게이트는 별도 판정한다.
 - (보안 결정과 이유를 날짜와 함께 축적)
